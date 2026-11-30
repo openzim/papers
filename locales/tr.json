@@ -1,6 +1,7 @@
 {
 	"@metadata": {
 		"authors": [
+			"Benoit74",
 			"Efygz"
 		]
 	},
@@ -470,6 +471,11 @@
 		"footer": {
 			"createdBy": "Oluşturan",
 			"packagedBy": "Paketleyen",
+			"kiwix": "Kiwix"
+		}
+	},
+	"usaiddec": {
+		"footer": {
 			"kiwix": "Kiwix"
 		}
 	}
