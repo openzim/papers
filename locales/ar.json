@@ -3,6 +3,7 @@
 		"authors": [
 			"Majda GHARRABOU",
 			"Meno25",
+			"Micharalo",
 			"Mohammed Qays"
 		]
 	},
@@ -16,6 +17,8 @@
 		},
 		"book": {
 			"title": "العنوان",
+			"downloads": "التنزيلات",
+			"downloadCount": "عدد التنزيلات",
 			"languages": "اللغة",
 			"license": "الرخصة",
 			"licensePd": "مجال عام في الولايات المتحدة الأمريكية.",
