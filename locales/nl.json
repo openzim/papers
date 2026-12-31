@@ -54,6 +54,16 @@
 			"booksIn": "Boeken in {collection}",
 			"allCollections": "Alle verzamelingen"
 		},
+		"licenses": {
+			"termBy": "Naamsvermelding",
+			"termNc": "NietCommercieel",
+			"termNd": "GeenAfgeleideWerken",
+			"termSa": "GelijkDelen",
+			"termSeparator": "-",
+			"ccName": "Creative Commons {terms} {version}",
+			"ccNameUnversioned": "Creative Commons {terms}",
+			"cc0Name": "CC0 1.0 Universeel"
+		},
 		"zimInfo": {
 			"trigger": "Informatie over deze ZIM",
 			"title": "Informatie over deze ZIM",
@@ -75,6 +85,11 @@
 				"other": "Formaten"
 			},
 			"dateScraped": "Datum van scrapen"
+		},
+		"languageFilter": {
+			"trigger": "Filteren op boektaal",
+			"allLanguages": "Alle talen",
+			"select": "Kies taal"
 		},
 		"reader": {
 			"close": "Leesmodus sluiten",
@@ -100,6 +115,7 @@
 			"sortTitle": "Titel",
 			"backToTop": "Terug naar boven",
 			"selectInterfaceLanguage": "Selecteer interfacetaal",
+			"changeInterfaceLanguage": "Interfacetaal wijzigen",
 			"filterBy": "Filteren op",
 			"filterByTitle": "Filteren op {title}",
 			"gridView": "Rasterweergave",
@@ -140,6 +156,86 @@
 			"books": "boek | boeken",
 			"authors": "auteur | auteurs",
 			"collections": "verzameling | verzamelingen"
+		}
+	},
+	"bibliothequenumeriqueromande": {
+		"about": {
+			"attribution": "Metagegevens over het boek en omslagafbeeldingen verstrekt door de Bibliothèque numérique romande.",
+			"introHeading": "Over de Bibliothèque numérique romande",
+			"introParagraph1": "De Bibliothèque numérique romande is een gratis onlinebibliotheek met Franstalige e-boeken.",
+			"introParagraph2": "De collectie omvat literaire werken uit Franstalig Zwitserland, Frankrijk en daarbuiten.",
+			"introParagraph3": "De boeken zijn beschikbaar in EPUB-formaat en kunnen offline worden gelezen.",
+			"introParagraph4": "Deze bibliotheek stelt die boeken beschikbaar om offline te lezen.",
+			"missionAuthor": "Het team van de Bibliothèque numérique romande",
+			"missionHeading": "Gratis Franstalige boeken voor iedereen",
+			"missionParagraph1": "De Bibliothèque numérique romande heeft als doel Franstalige literatuur gratis aan iedereen beschikbaar te stellen.",
+			"missionParagraph2": "De collectie omvat romans, poëzie, toneelstukken, essays en andere werken.",
+			"missionParagraph3": "Boeken worden aangeboden in open formaten zoals EPUB, die op de meeste apparaten en e-readers werken.",
+			"missionParagraph4": "Het offline beschikbaar houden van deze boeken helpt ze te bewaren voor lezers van nu en in de toekomst."
+		},
+		"metadata_defaults": {
+			"title": "Bibliothèque numérique romande",
+			"description": "Gratis Franstalige e-boeken van de Bibliothèque numérique romande"
+		},
+		"nav": {
+			"collections": "Categorieën"
+		},
+		"home": {
+			"allCollections": "Alle categorieën",
+			"mostPopular": "Populairst",
+			"popularCollections": "Populaire categorieën"
+		},
+		"collection": {
+			"allCollections": "Alle categorieën"
+		},
+		"book": {
+			"collection": "Categorie",
+			"sameCollectionBooks": "Boeken in dezelfde categorie"
+		},
+		"footer": {
+			"createdBy": "Aangemaakt door",
+			"packagedBy": "Verpakt door",
+			"kiwix": "Kiwix"
+		}
+	},
+	"litteraturejeunesselibre": {
+		"about": {
+			"attribution": "Metagegevens over het boek en omslagafbeeldingen geleverd door Littérature jeunesse libre.",
+			"introHeading": "Over Littérature jeunesse libre",
+			"introParagraph1": "Littérature jeunesse libre is een gratis online bibliotheek met Franstalige kinderboeken.",
+			"introParagraph2": "De collectie omvat prentenboeken, romans, verhalen en andere werken voor jonge lezers.",
+			"introParagraph3": "De boeken zijn beschikbaar in EPUB- en PDF-formaat en kunnen offline worden gelezen.",
+			"introParagraph4": "Deze bibliotheek stelt die boeken beschikbaar om offline te lezen.",
+			"missionAuthor": "Het team van de Literature jeunesse libre",
+			"missionHeading": "Gratis kinderboeken voor iedereen",
+			"missionParagraph1": "Littérature jeunesse libre heeft als doel Franstalige kinderliteratuur gratis voor iedereen beschikbaar te stellen.",
+			"missionParagraph2": "De collectie omvat prentenboeken, romans, verhalen, gedichten en andere werken.",
+			"missionParagraph3": "Boeken worden aangeboden in open formaten zoals EPUB en PDF, die op de meeste apparaten en e-readers werken.",
+			"missionParagraph4": "Het offline beschikbaar houden van deze boeken helpt ze te bewaren voor jonge lezers van nu en in de toekomst."
+		},
+		"metadata_defaults": {
+			"title": "Littérature jeunesse libre",
+			"description": "Gratis Franstalige kinderboeken van Littérature jeunesse libre"
+		},
+		"nav": {
+			"collections": "Categorieën"
+		},
+		"home": {
+			"allCollections": "Alle categorieën",
+			"mostPopular": "Populairst",
+			"popularCollections": "Populaire categorieën"
+		},
+		"collection": {
+			"allCollections": "Alle categorieën"
+		},
+		"book": {
+			"collection": "Categorie",
+			"sameCollectionBooks": "Boeken in dezelfde categorie"
+		},
+		"footer": {
+			"createdBy": "Aangemaakt door",
+			"packagedBy": "Verpakt door",
+			"kiwix": "Kiwix"
 		}
 	},
 	"gutenberg": {
@@ -349,6 +445,96 @@
 		},
 		"footer": {
 			"createdBy": "Gemaakt door",
+			"packagedBy": "Verpakt door",
+			"kiwix": "Kiwix"
+		}
+	},
+	"onemorelibrary": {
+		"about": {
+			"attribution": "De metagegevens over de boeken en de omslagafbeeldingen zijn aangeleverd door One More Library.",
+			"introHeading": "Over One More Library",
+			"introParagraph1": "One More Library is een gratis online bibliotheek met boeken die zich in het publieke domein bevinden.",
+			"introParagraph2": "De collectie omvat literatuur, filosofie, geschiedenis, wetenschap, religie en vele andere onderwerpen.",
+			"introParagraph3": "De boeken zijn verkrijgbaar in verschillende talen en kunnen online gelezen of gedownload worden.",
+			"introParagraph4": "Deze bibliotheek stelt die boeken beschikbaar om offline te lezen.",
+			"missionAuthor": "De One More Library-gemeenschap",
+			"missionHeading": "Gratis boeken voor iedereen",
+			"missionParagraph1": "One More Library heeft als doel om boeken uit het publieke domein voor iedereen, in elke taal, gratis beschikbaar te stellen.",
+			"missionParagraph2": "De collectie is georganiseerd op categorie en op taal, zodat lezers werken uit diverse tradities kunnen ontdekken.",
+			"missionParagraph3": "Boeken worden aangeboden in open formaten zoals EPUB en PDF, die op de meeste apparaten en e-readers werken.",
+			"missionParagraph4": "Het offline beschikbaar houden van deze boeken helpt ze te bewaren voor lezers van nu en in de toekomst."
+		},
+		"metadata_defaults": {
+			"title": "One More Library",
+			"description": "Gratis boeken uit het publieke domein van One More Library"
+		},
+		"nav": {
+			"collections": "Categorieën"
+		},
+		"home": {
+			"allCollections": "Alle categorieën",
+			"mostPopular": "Populairst",
+			"popularCollections": "Populaire categorieën"
+		},
+		"collection": {
+			"allCollections": "Alle categorieën"
+		},
+		"book": {
+			"collection": "Categorie",
+			"sameCollectionBooks": "Boeken in dezelfde categorie"
+		},
+		"footer": {
+			"createdBy": "Aangemaakt door",
+			"packagedBy": "Verpakt door",
+			"kiwix": "Kiwix"
+		}
+	},
+	"usaiddec": {
+		"about": {
+			"attribution": "Metagegevens over de rapporten en PDF’s worden aangeleverd door het USAID DEC-archief van AidData.",
+			"introHeading": "Over het USAID DEC-archief",
+			"introParagraph1": "Het archief van het USAID Development Experience Clearinghouse (DEC) bewaart evaluatierapporten van door USAID gefinancierde ontwikkelingsprogramma’s.",
+			"introParagraph2": "AidData beheert het archief en levert de metagegevens over de rapporten en PDF-documenten die door deze bibliotheek worden gebruikt.",
+			"introParagraph3": "De rapporten hebben betrekking op sectoren zoals gezondheid, onderwijs, landbouw, bestuur en economische groei in vele landen.",
+			"introParagraph4": "Deze bibliotheek maakt die teksten beschikbaar om offline te lezen.",
+			"missionAuthor": "AidData",
+			"missionHeading": "Het behoud van ontwikkelingskennis",
+			"missionParagraph1": "Het archief is bedoeld om evaluatierapporten van USAID toegankelijk te houden voor onderzoekers, professionals en het publiek.",
+			"missionParagraph2": "Evaluatierapporten documenteren wat wel en niet werkte, en wat toekomstige programma’s hiervan kunnen leren.",
+			"missionParagraph3": "Door de rapporten offline beschikbaar te houden, wordt deze kennis bewaard voor lezers over de hele wereld.",
+			"missionParagraph4": "Open toegang tot deze rapporten bevordert leren en verantwoording in internationale ontwikkelingssamenwerking."
+		},
+		"metadata_defaults": {
+			"title": "USAID DEC-archief",
+			"description": "Door AidData bewaarde evaluatierapporten van USAID"
+		},
+		"nav": {
+			"collections": "Onderwerpen"
+		},
+		"home": {
+			"allCollections": "Alle onderwerpen",
+			"mostPopular": "Populairst",
+			"popularCollections": "Populaire onderwerpen"
+		},
+		"collection": {
+			"booksIn": "Rapporten in {collection}",
+			"allCollections": "Alle onderwerpen"
+		},
+		"messages": {
+			"noBooks": "Geen rapporten gevonden.",
+			"noBooksInCollection": "Geen rapporten over dit onderwerp gevonden.",
+			"noCollections": "Geen onderwerpen gevonden.",
+			"notFoundCollection": "Onderwerp niet gevonden. Het onderwerp waarnaar u zoekt bestaat niet of is verwijderd."
+		},
+		"itemTypes": {
+			"collections": "onderwerp | onderwerpen"
+		},
+		"book": {
+			"collection": "Onderwerp",
+			"sameCollectionBooks": "Rapporten over hetzelfde onderwerp"
+		},
+		"footer": {
+			"createdBy": "Aangemaakt door",
 			"packagedBy": "Verpakt door",
 			"kiwix": "Kiwix"
 		}
