@@ -98,3 +98,4 @@ class UsaidDecPipeline(Pipeline):
             work.extra["has_cover"] = False
 
         self.store.add(work)
+        self.add_book_search_item(work, downloaded)
