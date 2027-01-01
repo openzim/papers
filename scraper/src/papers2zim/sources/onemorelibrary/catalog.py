@@ -67,10 +67,64 @@ def _text(node) -> str:
     return " ".join(node.get_text(" ", strip=True).split())
 
 
+def _category_from_book_href(href: str) -> tuple[str | None, str | None]:
+    """Return the category id and a readable name from a book URL."""
+    segments = [segment for segment in urlparse(href).path.split("/") if segment]
+    if "book" not in segments:
+        return None, None
+    index = segments.index("book")
+    if index + 1 >= len(segments):
+        return None, None
+    category_id = segments[index + 1]
+    name = re.sub(r"-\d+$", "", category_id).replace("-", " ").strip()
+    return category_id, (name.title() if name else None)
+
+
+def _parse_current_card(card, base_url: str) -> OmlCatalogBook | None:
+    """Parse a book card of the redesigned One More Library listing."""
+    title_link = card.select_one("a[href*='/book/']") or card.select_one("a[href]")
+    if title_link is None:
+        return None
+    href = title_link.get("href")
+    if not isinstance(href, str):
+        return None
+    match = _BOOK_ID_RE.search(urlparse(href).path.rstrip("/").rsplit("/", 1)[-1])
+    if match is None:
+        return None
+    title_node = card.select_one("h2")
+    title = _text(title_node) if title_node is not None else _text(title_link)
+    author_node = card.select_one("a.lba")
+    language_node = card.select_one("span[lang]")
+    language_name = _text(language_node) if language_node is not None else None
+    cover = card.select_one("img[src]")
+    cover_src = cover.get("src") if cover is not None else None
+    category_id, category_name = _category_from_book_href(href)
+    return OmlCatalogBook(
+        id=match.group(1),
+        title=title,
+        source_url=urljoin(base_url, href),
+        language=language_code(language_name),
+        language_name=language_name,
+        category_id=category_id,
+        category_name=category_name,
+        author=_text(author_node) if author_node is not None else None,
+        cover_url=(
+            urljoin(base_url, cover_src) if isinstance(cover_src, str) else None
+        ),
+        description=None,
+    )
+
+
 def parse_listing(html: str | bytes, base_url: str) -> list[OmlCatalogBook]:
     """Parse the book cards of one listing page."""
     soup = BeautifulSoup(html, "html.parser")
     books: list[OmlCatalogBook] = []
+    if not soup.select(".item_box"):
+        for card in soup.select("ul.rej .lb"):
+            book = _parse_current_card(card, base_url)
+            if book is not None:
+                books.append(book)
+        return books
     for card in soup.select(".item_box"):
         title_link = card.select_one(".title h2 a[href]") or card.select_one(
             ".item_img a[href]"
@@ -128,18 +182,28 @@ def parse_listing(html: str | bytes, base_url: str) -> list[OmlCatalogBook]:
     return books
 
 
-def _pagination_starts(html: str | bytes) -> list[int]:
-    """Return every ``start`` query value advertised by the pagination links."""
+def _pagination_values(html: str | bytes, parameter: str) -> list[int]:
+    """Return every query value of ``parameter`` in the pagination links."""
     soup = BeautifulSoup(html, "html.parser")
-    starts: set[int] = set()
+    values: set[int] = set()
     for link in soup.select("a[href]"):
         href = link.get("href")
         if not isinstance(href, str):
             continue
-        values = parse_qs(urlparse(href).query).get("start")
-        if values and values[0].isdigit():
-            starts.add(int(values[0]))
-    return sorted(starts)
+        found = parse_qs(urlparse(href).query).get(parameter)
+        if found and found[0].isdigit():
+            values.add(int(found[0]))
+    return sorted(values)
+
+
+def _pagination_starts(html: str | bytes) -> list[int]:
+    """Return every ``start`` query value advertised by the pagination links."""
+    return _pagination_values(html, "start")
+
+
+def _pagination_pages(html: str | bytes) -> list[int]:
+    """Return every ``pagina`` page number advertised by the pagination links."""
+    return _pagination_values(html, "pagina")
 
 
 class OnemorelibraryCatalog(CatalogPort):
@@ -268,19 +332,55 @@ class OnemorelibraryCatalog(CatalogPort):
         logger.debug("Fetching One More Library catalog page %s", url)
         return self._engine.fetch_bytes(url).decode("utf-8", errors="replace")
 
+    def _fetch_page(self, page_number: int) -> str:
+        url = f"{self.listing_url}?pagina={page_number}"
+        logger.debug("Fetching One More Library catalog page %s", url)
+        return self._engine.fetch_bytes(url).decode("utf-8", errors="replace")
+
     def _crawl(self) -> list[OmlCatalogBook]:
         logger.info("Crawling One More Library catalog from %s", self.listing_url)
         books: list[OmlCatalogBook] = []
         visited: set[int] = set()
         pending: list[int] = [0]
+        page_count = 0
 
-        while pending and len(visited) < MAX_PAGES:
+        first_page = self._fetch_listing(0)
+        books.extend(parse_listing(first_page, self._base_url))
+        visited.add(0)
+        page_count = 1
+        pages = _pagination_pages(first_page)
+        if pages:
+            last_page = max(pages)
+            for page_number in range(2, last_page + 1):
+                if page_count >= MAX_PAGES:
+                    break
+                page = self._fetch_page(page_number)
+                books.extend(parse_listing(page, self._base_url))
+                page_count += 1
+            if page_count < last_page:
+                logger.warning(
+                    "One More Library advertises more than %s catalog pages; "
+                    "only the first %s will be crawled",
+                    MAX_PAGES,
+                    MAX_PAGES,
+                )
+            pending = []
+        else:
+            pending.extend(
+                discovered
+                for discovered in _pagination_starts(first_page)
+                if discovered not in visited and discovered not in pending
+            )
+            pending.sort()
+
+        while pending and page_count < MAX_PAGES:
             start = pending.pop(0)
             if start in visited:
                 continue
             visited.add(start)
             page = self._fetch_listing(start)
             books.extend(parse_listing(page, self._base_url))
+            page_count += 1
             pending.extend(
                 discovered
                 for discovered in _pagination_starts(page)
@@ -302,7 +402,7 @@ class OnemorelibraryCatalog(CatalogPort):
         logger.info(
             "Discovered %s One More Library books across %s listing pages",
             len(deduplicated),
-            len(visited),
+            page_count,
         )
         return list(deduplicated.values())
 
