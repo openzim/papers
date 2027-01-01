@@ -1,5 +1,6 @@
 """One More Library book metadata parsed from individual book pages."""
 
+import json
 import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -184,6 +185,227 @@ def _cover_url(soup: BeautifulSoup, page_url: str) -> str | None:
     return None
 
 
+def _json_ld_nodes(soup: BeautifulSoup) -> list[dict]:
+    nodes: list[dict] = []
+    for script in soup.select("script[type='application/ld+json']"):
+        try:
+            payload = json.loads(script.get_text())
+        except TypeError, ValueError:
+            continue
+        if isinstance(payload, dict) and isinstance(payload.get("@graph"), list):
+            candidates = payload["@graph"]
+        else:
+            candidates = [payload]
+        nodes.extend(node for node in candidates if isinstance(node, dict))
+    return nodes
+
+
+def _json_ld_node(soup: BeautifulSoup, kind: str) -> dict | None:
+    for node in _json_ld_nodes(soup):
+        if node.get("@type") == kind:
+            return node
+    return None
+
+
+def _current_creator(book: dict) -> Creator | None:
+    author = book.get("author")
+    if isinstance(author, list):
+        author = author[0] if author else None
+    if not isinstance(author, dict):
+        return None
+    name = _BOOKS_SUFFIX_RE.sub("", str(author.get("name") or "")).strip()
+    if not name:
+        return None
+    author_url = author.get("url")
+    author_id = None
+    last_name = None
+    if isinstance(author_url, str):
+        match = _AUTHOR_ID_RE.search(urlparse(author_url).path)
+        if match is not None:
+            author_id = match.group(1)
+        slug = _AUTHOR_ID_RE.sub(
+            "", urlparse(author_url).path.rstrip("/").rsplit("/", 1)[-1]
+        )
+        parts = [part for part in slug.split("-") if part]
+        if parts:
+            last_name = parts[-1].title()
+    same_as = author.get("sameAs")
+    wikipedia_url = None
+    if isinstance(same_as, list):
+        wikipedia_url = next(
+            (
+                link
+                for link in same_as
+                if isinstance(link, str) and "wikipedia.org" in link
+            ),
+            None,
+        )
+    return Creator(
+        id=author_id or name.casefold().replace(" ", "-"),
+        display_name=name,
+        sort_name=last_name,
+        extra={
+            "author_url": author_url if isinstance(author_url, str) else None,
+            "wikipedia_url": wikipedia_url,
+        },
+    )
+
+
+def _current_collection(soup: BeautifulSoup, ref: WorkRef) -> CollectionRef | None:
+    breadcrumb = _json_ld_node(soup, "BreadcrumbList")
+    items = breadcrumb.get("itemListElement") if breadcrumb else None
+    candidates: list[tuple[int, str, str]] = []
+    if isinstance(items, list):
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or "").strip()
+            url = item.get("item")
+            if not name or not isinstance(url, str):
+                continue
+            segments = [segment for segment in urlparse(url).path.split("/") if segment]
+            if "books" not in segments:
+                continue
+            depth = len(segments) - segments.index("books")
+            if depth <= 1:
+                continue
+            candidates.append((depth, " ".join(name.split()), url))
+    if not candidates:
+        if ref.extra.get("category_id"):
+            return CollectionRef(
+                id=str(ref.extra["category_id"]),
+                name=str(ref.extra.get("category_name") or ref.extra["category_id"]),
+                kind="category",
+            )
+        return None
+    _, name, url = min(candidates, key=lambda candidate: candidate[0])
+    return CollectionRef(
+        id=urlparse(url).path.rstrip("/").rsplit("/", 1)[-1],
+        name=name,
+        kind="category",
+    )
+
+
+def _current_formats(book: dict, page_url: str) -> list[Format]:
+    formats: list[Format] = []
+    seen: set[str] = set()
+    encodings = book.get("encoding")
+    if not isinstance(encodings, list):
+        return formats
+    media_type_formats = {value: key for key, value in FORMAT_MEDIA_TYPES.items()}
+    for encoding in encodings:
+        if not isinstance(encoding, dict):
+            continue
+        encoding_format = encoding.get("encodingFormat")
+        if not isinstance(encoding_format, str):
+            continue
+        format_name = media_type_formats.get(encoding_format)
+        url = encoding.get("contentUrl")
+        if format_name is None or not isinstance(url, str) or format_name in seen:
+            continue
+        seen.add(format_name)
+        formats.append(
+            Format(
+                name=format_name,
+                media_type=FORMAT_MEDIA_TYPES[format_name],
+                url=urljoin(page_url, url),
+            )
+        )
+    return formats
+
+
+def _parse_current_page(
+    soup: BeautifulSoup,
+    book: dict,
+    ref: WorkRef,
+    source_url: str,
+    title: str,
+) -> Work:
+    """Parse a book page of the redesigned One More Library site."""
+    language_node = soup.select_one("#descargar[data-lengua]")
+    raw_language = (
+        str(language_node.get("data-lengua"))
+        if language_node is not None and language_node.get("data-lengua")
+        else book.get("inLanguage")
+    )
+    language_name = None
+    code = None
+    if isinstance(raw_language, str) and raw_language.strip():
+        value = raw_language.strip()
+        if re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*", value):
+            code = value.split("-", 1)[0].lower()
+            language_name = ref.extra.get("language_name")
+        else:
+            language_name = value
+            code = language_code(value)
+    if code is None:
+        code = language_code(ref.extra.get("language_name"))
+    if language_name is None:
+        language_name = ref.extra.get("language_name")
+    if code is None:
+        sibling = soup.select_one(".ti1 p")
+        if sibling is not None:
+            match = re.match(r"In\s+([^,]+)", _text(sibling))
+            if match is not None:
+                language_name = language_name or match.group(1).strip()
+                code = language_code(language_name)
+
+    description_node = soup.select_one("meta[name='description'][content]")
+    translation = book.get("translator")
+    translator = (
+        str(translation.get("name"))
+        if isinstance(translation, dict) and translation.get("name")
+        else None
+    )
+    creator = _current_creator(book)
+    collection = _current_collection(soup, ref)
+    raw_cover = book.get("image")
+    cover_url: str | None = raw_cover if isinstance(raw_cover, str) else None
+    if cover_url is None:
+        meta = soup.select_one("meta[property='og:image'][content]")
+        content = meta.get("content") if meta is not None else None
+        cover_url = content if isinstance(content, str) else None
+
+    return Work(
+        id=str(ref.id),
+        source=OML_SOURCE,
+        title=title or str(book.get("name") or "Untitled"),
+        creators=[creator] if creator is not None else [],
+        languages=[code] if code else [],
+        license=str(book.get("license") or "Public domain"),
+        formats=_current_formats(book, source_url),
+        cover=(Cover(source_url=urljoin(source_url, cover_url)) if cover_url else None),
+        collections=[collection] if collection is not None else [],
+        description=(
+            ref.extra.get("description")
+            or (
+                str(description_node.get("content"))
+                if description_node is not None
+                else None
+            )
+        ),
+        published=(
+            str(book["datePublished"])
+            if isinstance(book.get("datePublished"), str)
+            else None
+        ),
+        source_url=source_url,
+        extra={
+            "book_id": str(ref.id),
+            "language_name": language_name,
+            "translator": translator,
+            "edition": book.get("bookEdition"),
+            "notes": None,
+            "last_revision": None,
+            "author_url": (
+                urljoin(source_url, str(creator.extra["author_url"]))
+                if creator is not None and creator.extra.get("author_url")
+                else None
+            ),
+        },
+    )
+
+
 def parse_book_page(
     html: str | bytes, ref: WorkRef, page_url: str | None = None
 ) -> Work | None:
@@ -196,6 +418,9 @@ def parse_book_page(
     source_url = page_url or ref.extra.get("source_url")
     if not isinstance(source_url, str) or not source_url:
         return None
+    book = _json_ld_node(soup, "Book")
+    if book is not None:
+        return _parse_current_page(soup, book, ref, source_url, title)
 
     details = _row_values(soup, ".custom_det")
     additional, listed_categories = _additional_details(soup)

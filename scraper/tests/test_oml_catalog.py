@@ -247,3 +247,144 @@ def test_refresh_oml_catalog_requires_a_cache_dir():
         CriticalError, match="--refresh-oml-catalog requires --cache-dir"
     ):
         catalog.refresh()
+
+
+def _current_card(
+    book_id: int, title: str, slug: str, category: str, author: str
+) -> str:
+    author_slug = author.lower().replace(" ", "-")
+    return f"""
+    <ul class="rej"><li><div class="lb">
+      <a href="/index.php/en/books/literature/book/{category}/{slug}-{book_id}">
+        <div class="cv"><img class="lam"
+          src="/components/com_djclassifieds/images/item/{book_id}_{slug}_thm.jpg">
+        </div>
+        <h2 lang="en">{title}</h2>
+      </a>
+      <a class="lba"
+        href="/index.php/en/search-results/author/{author_slug}-889">
+        {author}</a>
+      <span lang="en">English</span>
+    </div></li></ul>
+    """
+
+
+def test_parse_listing_supports_the_redesigned_site_cards():
+    html = (
+        "<html><body>"
+        + _current_card(
+            2785,
+            "The Little Prince",
+            "the-little-prince",
+            "french-literature-135",
+            "Antoine de Saint-Exupery",
+        )
+        + "</body></html>"
+    )
+
+    (book,) = parse_listing(html, "https://onemorelibrary.com")
+
+    assert book.id == "2785"
+    assert book.title == "The Little Prince"
+    assert book.source_url.endswith("/french-literature-135/the-little-prince-2785")
+    assert book.category_id == "french-literature-135"
+    assert book.category_name == "French Literature"
+    assert book.author == "Antoine de Saint-Exupery"
+    assert book.language == "en"
+    assert book.language_name == "English"
+    assert book.cover_url is not None
+    assert book.cover_url.endswith("/2785_the-little-prince_thm.jpg")
+
+
+def test_discover_crawls_page_numbers_of_the_redesigned_site():
+    page1 = (
+        "<html><body>"
+        + _current_card(1, "First", "first", "art-232", "A")
+        + f'<nav class="pag"><a href="{LISTING_URL}?pagina=2#lista">2</a>'
+        + f'<a href="{LISTING_URL}?pagina=3#lista">3</a></nav>'
+        + "</body></html>"
+    )
+    page2 = (
+        "<html><body>"
+        + _current_card(2, "Second", "second", "art-232", "B")
+        + "</body></html>"
+    )
+    page3 = (
+        "<html><body>"
+        + _current_card(3, "Third", "third", "art-232", "C")
+        + "</body></html>"
+    )
+    engine = StubEngine(
+        {
+            f"{LISTING_URL}?start=0": page1,
+            f"{LISTING_URL}?pagina=2": page2,
+            f"{LISTING_URL}?pagina=3": page3,
+        }
+    )
+    catalog = OnemorelibraryCatalog(engine)
+
+    refs = list(catalog.discover(CatalogFilters()))
+
+    assert [ref.id for ref in refs] == ["1", "2", "3"]
+    assert engine.downloaded == [
+        f"{LISTING_URL}?start=0",
+        f"{LISTING_URL}?pagina=2",
+        f"{LISTING_URL}?pagina=3",
+    ]
+
+
+def test_parse_listing_ignores_incomplete_current_cards():
+    html = """
+    <html><body><ul class="rej">
+      <li><div class="lb"><span>no link</span></div></li>
+      <li><div class="lb"><a href="/index.php/en/books/arts">No id</a></div></li>
+      <li><div class="lb">
+        <a href="/index.php/en/books/arts/on-beauty-2833">On Beauty</a>
+      </div></li>
+      <li><div class="lb">
+        <a href="/index.php/en/books/literature/book/french-literature-135/prince-2785">
+          <h2>The Little Prince</h2>
+        </a>
+        <span lang="en">English</span>
+      </div></li>
+    </ul></body></html>
+    """
+
+    books = parse_listing(html, "https://onemorelibrary.com")
+
+    assert [(book.id, book.title) for book in books] == [
+        ("2833", "On Beauty"),
+        ("2785", "The Little Prince"),
+    ]
+    assert books[0].category_id is None
+    assert books[0].author is None
+    assert books[0].language_name is None
+    assert books[0].cover_url is None
+    assert books[1].author is None
+    assert books[1].cover_url is None
+
+
+def test_discover_ignores_malformed_page_numbers():
+    page1 = (
+        "<html><body>"
+        + _current_card(1, "First", "first", "art-232", "A")
+        + f'<nav class="pag"><a href="{LISTING_URL}?pagina=abc#lista">x</a>'
+        + f'<a href="{LISTING_URL}?pagina=2#lista">2</a></nav>'
+        + "</body></html>"
+    )
+    page2 = "<html><body></body></html>"
+    engine = StubEngine(
+        {
+            f"{LISTING_URL}?start=0": page1,
+            f"{LISTING_URL}?pagina=2": page2,
+        }
+    )
+    catalog = OnemorelibraryCatalog(engine)
+
+    refs = list(catalog.discover(CatalogFilters()))
+
+    assert [ref.id for ref in refs] == ["1"]
+    assert engine.downloaded == [
+        f"{LISTING_URL}?start=0",
+        f"{LISTING_URL}?pagina=2",
+    ]

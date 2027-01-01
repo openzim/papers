@@ -216,3 +216,219 @@ def test_fetch_reads_and_caches_pages(tmp_path):
     assert [work.id for work in first] == [work.id for work in second] == ["2833"]
     assert engine.calls == 1
     assert (tmp_path / "onemorelibrary_metadata" / "2833.html").exists()
+
+
+CURRENT_BOOK_PAGE = """
+<html><head>
+  <meta name="description" content="Download for free: On Beauty." />
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@graph": [
+    {"@type": "Book", "name": "On Beauty", "inLanguage": "en",
+     "author": {"@type": "Person", "name": "Arthur Schopenhauer",
+       "url": "https://onemorelibrary.com/index.php/en/search-results/author/arthur-schopenhauer-358",
+       "sameAs": ["https://en.wikipedia.org/wiki/Arthur_Schopenhauer"]},
+     "image": "https://onemorelibrary.com/components/com_djclassifieds/images/item/2833_thb.jpg",
+     "genre": "Aesthetics", "bookEdition": "Digital edition",
+     "translator": {"@type": "Person", "name": "T. Bailey Saunders"},
+     "encoding": [
+       {"@type": "MediaObject", "encodingFormat": "application/epub+zip",
+        "contentUrl": "https://onemorelibrary.com/index.php?view=download&fid=14599"},
+       {"@type": "MediaObject", "encodingFormat": "application/pdf",
+        "contentUrl": "https://onemorelibrary.com/index.php?view=download&fid=14598"}
+     ]},
+    {"@type": "BreadcrumbList", "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Books",
+       "item": "https://onemorelibrary.com/index.php/en/books"},
+      {"@type": "ListItem", "position": 2, "name": "English",
+       "item": "https://onemorelibrary.com/index.php/en/languages/english"},
+      {"@type": "ListItem", "position": 3, "name": "Arts",
+       "item": "https://onemorelibrary.com/index.php/en/books/arts"},
+      {"@type": "ListItem", "position": 4, "name": "Art",
+       "item": "https://onemorelibrary.com/index.php/en/books/arts/art-232"},
+      {"@type": "ListItem", "position": 5, "name": "On Beauty",
+       "item": "https://onemorelibrary.com/index.php/en/books/arts/art-232/on-beauty-2833"}
+    ]}
+  ]}
+  </script>
+</head><body>
+  <div class="ti1"><h1 class="t">On Beauty</h1></div>
+  <section id="descargar" data-libro="2833" data-lengua="en">
+    <a data-formato="epub" href="/index.php?view=download&fid=14599">EPUB</a>
+    <a data-formato="pdf" href="/index.php?view=download&fid=14598">PDF</a>
+  </section>
+</body></html>
+"""
+
+
+def test_parse_book_page_supports_the_redesigned_site():
+    page_url = (
+        "https://onemorelibrary.com/index.php/en/books/arts/art-232/on-beauty-2833"
+    )
+
+    work = parse_book_page(CURRENT_BOOK_PAGE, _ref(), page_url)
+
+    assert work is not None
+    assert work.id == "2833"
+    assert work.title == "On Beauty"
+    assert work.languages == ["en"]
+    assert work.source_url == page_url
+    assert work.license == "Public domain"
+    assert work.description == "Download for free: On Beauty."
+    assert [book_format.name for book_format in work.formats] == ["epub", "pdf"]
+    assert work.formats[0].url is not None
+    assert work.formats[0].url.endswith("fid=14599")
+    assert work.formats[0].media_type == "application/epub+zip"
+    assert work.cover is not None
+    assert work.cover.source_url is not None
+    assert work.cover.source_url.endswith("2833_thb.jpg")
+    assert work.extra["translator"] == "T. Bailey Saunders"
+    assert work.extra["edition"] == "Digital edition"
+    (creator,) = work.creators
+    assert creator.id == "358"
+    assert creator.display_name == "Arthur Schopenhauer"
+    assert creator.sort_name == "Schopenhauer"
+    assert creator.extra["wikipedia_url"].endswith("Arthur_Schopenhauer")
+    (collection,) = work.collections
+    assert collection.id == "arts"
+    assert collection.name == "Arts"
+    assert collection.kind == "category"
+
+
+SPARSE_BOOK_PAGE = """
+<html><head>
+  <meta property="og:image" content="/components/cover.png" />
+  <script type="application/ld+json">{not valid json</script>
+  <script type="application/ld+json">{"@type": "WebPage", "name": "Ignore me"}</script>
+  <script type="application/ld+json">"not a dict"</script>
+  <script type="application/ld+json">
+  {"@type": "Book", "name": "Sparse Book", "inLanguage": "English",
+   "author": [],
+   "encoding": [
+     "not a dict",
+     {"name": "missing format", "contentUrl": "https://example.org/x"},
+     {"encodingFormat": 5, "contentUrl": "https://example.org/x"},
+     {"encodingFormat": "application/x-mobipocket-ebook", "contentUrl": "x"},
+     {"encodingFormat": "application/pdf"},
+     {"encodingFormat": "application/pdf", "contentUrl": "https://onemorelibrary.com/dl?fid=1"},
+     {"encodingFormat": "application/pdf", "contentUrl": "https://onemorelibrary.com/dl?fid=2"}
+   ]}
+  </script>
+</head><body><h1>Sparse Book</h1></body></html>
+"""
+
+
+def test_parse_current_page_handles_sparse_metadata():
+    ref = WorkRef(id="2833", source="onemorelibrary", extra={"source_url": PAGE_URL})
+
+    work = parse_book_page(SPARSE_BOOK_PAGE, ref, PAGE_URL)
+
+    assert work is not None
+    assert work.title == "Sparse Book"
+    assert work.languages == ["en"]
+    assert work.creators == []
+    assert work.collections == []
+    assert work.description is None
+    assert work.published is None
+    assert work.popularity is None
+    assert [book_format.name for book_format in work.formats] == ["pdf"]
+    assert work.formats[0].url == "https://onemorelibrary.com/dl?fid=1"
+    assert work.extra["translator"] is None
+    assert work.extra["author_url"] is None
+    assert work.cover is not None
+    assert work.cover.source_url == "https://onemorelibrary.com/components/cover.png"
+
+
+PLAIN_BOOK_PAGE = """
+<html><head>
+  <script type="application/ld+json">
+  {"@type": "Book", "name": "Plain Book", "inLanguage": "Français",
+   "datePublished": "1851",
+   "author": [{"name": "Jane Austen (2 books)", "url": "/author/jane-austen/",
+               "sameAs": ["https://example.org/jane"]}],
+   "translator": "not a person object",
+   "genre": "Aesthetics",
+   "encoding": [
+     {"encodingFormat": "application/epub+zip", "contentUrl": "/dl?fid=2"},
+     {"encodingFormat": "application/epub+zip", "contentUrl": "/dl?fid=2"}
+   ]}
+  </script>
+</head><body>
+  <h1>Plain Book</h1>
+  <div class="ti1"><p>In Français, translated by Someone</p></div>
+</body></html>
+"""
+
+
+def test_parse_current_page_handles_plain_json_ld_and_fallbacks():
+    ref = WorkRef(
+        id="42",
+        source="onemorelibrary",
+        extra={
+            "source_url": PAGE_URL,
+            "description": "Listing description",
+            "category_id": "art-232",
+        },
+    )
+
+    work = parse_book_page(PLAIN_BOOK_PAGE, ref, PAGE_URL)
+
+    assert work is not None
+    assert work.id == "42"
+    assert work.languages == ["fr"]
+    assert work.published == "1851"
+    assert work.description == "Listing description"
+    assert work.extra["language_name"] == "Français"
+    assert work.extra["translator"] is None
+    assert work.extra["edition"] is None
+    (creator,) = work.creators
+    assert creator.id == "jane-austen"
+    assert creator.display_name == "Jane Austen"
+    assert creator.sort_name == "Austen"
+    assert creator.extra["wikipedia_url"] is None
+    assert creator.extra["author_url"] == "/author/jane-austen/"
+    assert work.extra["author_url"] == "https://onemorelibrary.com/author/jane-austen/"
+    (collection,) = work.collections
+    assert collection.id == "art-232"
+    assert collection.name == "art-232"
+    assert work.cover is None
+
+
+def test_parse_current_page_falls_back_to_sibling_language_and_skips_bad_breadcrumb():
+    page = """
+    <html><head>
+      <script type="application/ld+json">
+      {"@type": "Book", "name": "Fallback Book",
+       "encoding": "not a list",
+       "author": {"name": ""}}
+      </script>
+      <script type="application/ld+json">
+      {"@type": "BreadcrumbList", "itemListElement": [
+        "not a dict",
+        {"name": "", "item": "https://onemorelibrary.com/index.php/en/books"},
+        {"name": "Books", "item": "https://onemorelibrary.com/index.php/en/books"},
+        {"name": "Other", "item": "https://example.org/elsewhere"},
+        {"name": "Multi   space", "item": "https://onemorelibrary.com/index.php/en/books/arts"}
+      ]}
+      </script>
+    </head><body>
+      <h1>Fallback Book</h1>
+      <div class="ti1"><p>In English, translated by Someone</p></div>
+      <section id="descargar"></section>
+    </body></html>
+    """
+    ref = WorkRef(
+        id="7",
+        source="onemorelibrary",
+        extra={"source_url": PAGE_URL},
+    )
+
+    work = parse_book_page(page, ref, PAGE_URL)
+
+    assert work is not None
+    assert work.languages == ["en"]
+    assert work.creators == []
+    assert work.formats == []
+    assert work.extra["language_name"] == "English"
+    (collection,) = work.collections
+    assert collection.id == "arts"
+    assert collection.name == "Multi space"
