@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from papers2zim.constants import logger
-from papers2zim.core.index_builder import Indexes
+from papers2zim.core.index_builder import Indexes, has_multiple_collections
 from papers2zim.core.models import Creator, Work
 from papers2zim.core.schemas import (
     Author as AuthorSchema,
@@ -429,7 +429,7 @@ def generate_json_files(
             pdf_reader="pdf" in formats,
             noscript_fallback=True,
             has_popularity=has_popularity,
-            has_multiple_collections=len(collection_ids) > 1,
+            has_multiple_collections=has_multiple_collections(indexes.by_collection),
         ),
     )
     assembler.add_item_for(

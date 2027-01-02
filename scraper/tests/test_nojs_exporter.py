@@ -2,6 +2,8 @@
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from papers2zim.core.exporters.nojs_exporter import generate_noscript_pages
 from papers2zim.core.index_builder import IndexBuilder
 from papers2zim.core.models import CollectionRef, Creator, Work
@@ -28,6 +30,15 @@ def test_collection_pages_use_configured_label_and_collection_name():
             collections=[CollectionRef(id="Computer/Science", name="Computer Science")],
         )
     )
+    store.add(
+        Work(
+            id="43",
+            source="opentextbooks",
+            title="Other Book",
+            creators=[Creator(id="1", display_name="Author")],
+            collections=[CollectionRef(id="Law", name="Law")],
+        )
+    )
 
     generate_noscript_pages(
         formats=["pdf"],
@@ -48,6 +59,48 @@ def test_collection_pages_use_configured_label_and_collection_name():
     assert 'name="viewport"' in detail["content"]
     assert detail["title"] == "Subjects: Computer Science"
     assert "collection_Computer%2FScience.html" in listing["content"]
+
+
+@pytest.mark.parametrize(
+    "collection_ids, advertised",
+    [([], False), (["PR"], False), (["PR", "PZ"], True)],
+)
+def test_collections_are_advertised_only_with_several_collections(
+    collection_ids: list[str], *, advertised: bool
+):
+    assembler = MagicMock(name="assembler")
+    store = WorkStore()
+    # one book per collection, and always at least one book
+    for number, collection_id in enumerate(collection_ids or [None]):
+        store.add(
+            Work(
+                id=str(number),
+                source="test",
+                title=f"Book {number}",
+                creators=[Creator(id="1", display_name="Author")],
+                collections=(
+                    [CollectionRef(id=collection_id, name=collection_id)]
+                    if collection_id
+                    else []
+                ),
+            )
+        )
+
+    generate_noscript_pages(
+        formats=["html"],
+        work_store=store,
+        assembler=assembler,
+        display_name="Test Source",
+        indexes=IndexBuilder(store).build(display_name="Test Source"),
+    )
+
+    pages = {
+        call.kwargs["path"]: call.kwargs["content"]
+        for call in assembler.add_item_for.call_args_list
+        if call.kwargs["path"].endswith(".html")
+    }
+    assert ("noscript/collections.html" in pages) is advertised
+    assert all(("collections.html" in page) is advertised for page in pages.values())
 
 
 def test_book_format_links_are_url_encoded():

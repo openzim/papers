@@ -5,6 +5,7 @@ import { useDisplay, useTheme } from 'vuetify'
 import { useMainStore } from '@/stores/main'
 import { useFormatters } from '@/composables/useFormatters'
 import { getCollectionLabel } from '@/utils/collection-names'
+import { useHasMultipleCollections } from '@/composables/useHasMultipleCollections'
 import { formatScrapeDate } from '@/utils/format-utils'
 import { TYPOGRAPHY } from '@/constants/theme'
 import { usePlural } from '@/plugins/i18n'
@@ -57,6 +58,7 @@ const scrimColor = computed(() =>
 )
 
 const contentInfo = computed(() => main.config?.contentInfo)
+const hasMultipleCollections = useHasMultipleCollections()
 
 interface InfoRow {
   label: string
@@ -75,12 +77,20 @@ const rows = computed<InfoRow[]>(() => {
   const books = contentInfo.value?.books ?? null
   const languages = contentInfo.value?.languages?.map((code) => formatLanguages([code])) ?? null
   const formats = contentInfo.value?.formats?.map((format) => formatLabel(format)) ?? null
+  // "All" collections says nothing when there are none to choose from, but an
+  // explicit filter is still worth reporting
+  const collectionRows: InfoRow[] =
+    hasMultipleCollections.value || collections?.length
+      ? [
+          {
+            label: tp('zimInfo.collections', valuesCount(collections)),
+            values: collections,
+            mode: 'list'
+          }
+        ]
+      : []
   return [
-    {
-      label: tp('zimInfo.collections', valuesCount(collections)),
-      values: collections,
-      mode: 'list'
-    },
+    ...collectionRows,
     { label: tp('zimInfo.books', valuesCount(books)), values: books, mode: 'list' },
     { label: tp('zimInfo.language', valuesCount(languages)), values: languages, mode: 'list' },
     { label: tp('zimInfo.formats', valuesCount(formats)), values: formats, mode: 'csv' }

@@ -10,7 +10,7 @@ from importlib import resources
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from papers2zim.constants import logger
-from papers2zim.core.index_builder import Indexes
+from papers2zim.core.index_builder import Indexes, has_multiple_collections
 from papers2zim.core.language import language_name
 from papers2zim.core.models import Work
 from papers2zim.core.slugs import build_slugs
@@ -84,13 +84,16 @@ def generate_noscript_pages(
         )
     all_works = list(work_store.works)
     all_authors = indexes.authors
+    show_collections = has_multiple_collections(indexes.by_collection)
+
+    def render(template_name: str, **context: object) -> str:
+        return jinja_env.get_template(f"noscript/{template_name}").render(
+            display_name=display_name,
+            show_collections=show_collections,
+            **context,
+        )
+
     slugs = build_slugs(all_works)
-    collection_works_map: dict[str, list[Work]] = {}
-    collection_names: dict[str, str] = {}
-    for work in all_works:
-        for collection in work.collections:
-            collection_works_map.setdefault(collection.id, []).append(work)
-            collection_names.setdefault(collection.id, collection.name)
     # Template-friendly views, shared across all pages
     book_contexts = {
         work.id: work_template_context(
@@ -107,11 +110,10 @@ def generate_noscript_pages(
 
     # Generate books listing page
     logger.debug("Generating noscript/books.html")
-    books_template = jinja_env.get_template("noscript/books.html")
-    books_html = books_template.render(
+    books_html = render(
+        "books.html",
         books=list(book_contexts.values()),
         formats=formats,
-        display_name=display_name,
     )
     assembler.add_item_for(
         path="noscript/books.html",
@@ -129,12 +131,11 @@ def generate_noscript_pages(
     author_book_counts = {
         slugs.authors[author_id]: len(works) for author_id, works in works_map.items()
     }
-    authors_template = jinja_env.get_template("noscript/authors.html")
-    authors_html = authors_template.render(
+    authors_html = render(
+        "authors.html",
         authors=list(author_contexts.values()),
         all_books=list(book_contexts.values()),
         author_book_counts=author_book_counts,
-        display_name=display_name,
     )
     assembler.add_item_for(
         path="noscript/authors.html",
@@ -145,63 +146,68 @@ def generate_noscript_pages(
         auto_index=False,
     )
 
-    logger.debug("Generating noscript/collections.html")
-    collections_template = jinja_env.get_template("noscript/collections.html")
-    collections_html = collections_template.render(
-        collections=[
-            {
-                "id": collection_id,
-                "key": collection_key(collection_id),
-                "name": collection_names[collection_id],
-                "book_count": len(collection_works_map[collection_id]),
-            }
-            for collection_id in sorted(
-                collection_works_map,
-                key=lambda collection_id: collection_names[collection_id],
-            )
-        ],
-        display_name=display_name,
-        collection_label=collection_label,
-    )
-    assembler.add_item_for(
-        path="noscript/collections.html",
-        content=collections_html,
-        mimetype="text/html",
-        is_front=False,
-        title=f"{collection_label} - {display_name}",
-        auto_index=False,
-    )
+    if show_collections:
+        collection_works_map: dict[str, list[Work]] = {}
+        collection_names: dict[str, str] = {}
+        for work in all_works:
+            for collection in work.collections:
+                collection_works_map.setdefault(collection.id, []).append(work)
+                collection_names.setdefault(collection.id, collection.name)
 
-    logger.debug("Generating No-JS collection detail pages")
-    collection_template = jinja_env.get_template("noscript/collection.html")
-    for collection_id, collection_works in collection_works_map.items():
-        collection_books = [book_contexts[work.id] for work in collection_works]
-        collection_html = collection_template.render(
-            collection_id=collection_id,
-            collection_key=collection_key(collection_id),
-            collection_name=collection_names[collection_id],
-            books=collection_books,
-            formats=formats,
-            display_name=display_name,
+        logger.debug("Generating noscript/collections.html")
+        collections_html = render(
+            "collections.html",
+            collections=[
+                {
+                    "id": collection_id,
+                    "key": collection_key(collection_id),
+                    "name": collection_names[collection_id],
+                    "book_count": len(collection_works_map[collection_id]),
+                }
+                for collection_id in sorted(
+                    collection_works_map,
+                    key=lambda collection_id: collection_names[collection_id],
+                )
+            ],
             collection_label=collection_label,
         )
         assembler.add_item_for(
-            path=f"noscript/collection_{collection_id}.html",
-            content=collection_html,
+            path="noscript/collections.html",
+            content=collections_html,
             mimetype="text/html",
             is_front=False,
-            title=f"{collection_label}: {collection_names[collection_id]}",
+            title=f"{collection_label} - {display_name}",
             auto_index=False,
         )
 
+        logger.debug("Generating No-JS collection detail pages")
+        for collection_id, collection_works in collection_works_map.items():
+            collection_books = [book_contexts[work.id] for work in collection_works]
+            collection_html = render(
+                "collection.html",
+                collection_id=collection_id,
+                collection_key=collection_key(collection_id),
+                collection_name=collection_names[collection_id],
+                books=collection_books,
+                formats=formats,
+                collection_label=collection_label,
+            )
+            assembler.add_item_for(
+                path=f"noscript/collection_{collection_id}.html",
+                content=collection_html,
+                mimetype="text/html",
+                is_front=False,
+                title=f"{collection_label}: {collection_names[collection_id]}",
+                auto_index=False,
+            )
+
     # Generate individual book pages
     logger.debug("Generating No-JS book detail pages")
-    book_template = jinja_env.get_template("noscript/book.html")
     for work in all_works:
-        book_html = book_template.render(
+        book_html = render(
+            "book.html",
             book=book_contexts[work.id],
             formats=formats,
-            display_name=display_name,
         )
         assembler.add_item_for(
             path=f"noscript/book_{slugs.works[work.id]}.html",
@@ -214,15 +220,14 @@ def generate_noscript_pages(
 
     # Generate individual author pages
     logger.debug("Generating No-JS author pages")
-    author_template = jinja_env.get_template("noscript/author.html")
     for creator in all_authors:
         author_books = [
             book_contexts[work.id] for work in works_map.get(creator.id, [])
         ]
-        author_html = author_template.render(
+        author_html = render(
+            "author.html",
             author=author_contexts[creator.id],
             author_books=author_books,
-            display_name=display_name,
         )
         assembler.add_item_for(
             path=f"noscript/author_{slugs.authors[creator.id]}.html",
