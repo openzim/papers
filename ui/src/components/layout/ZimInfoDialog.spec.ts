@@ -18,7 +18,7 @@ describe('ZimInfoDialog', () => {
     document.body.innerHTML = ''
   })
 
-  function setContentInfo(contentInfo: ZimContentInfo) {
+  function setContentInfo(contentInfo: ZimContentInfo, hasMultipleCollections?: boolean) {
     useMainStore().config = {
       title: 'Test',
       description: null,
@@ -26,7 +26,12 @@ describe('ZimInfoDialog', () => {
       bookLanguages: ['en'],
       source: { slug: 'test', name: 'Test', description: 'Test' },
       theme: { formatIcons: {}, routeLabels: {}, collectionIconStyle: 'classification' },
-      features: { epubReader: true, pdfReader: true, noscriptFallback: true },
+      features: {
+        epubReader: true,
+        pdfReader: true,
+        noscriptFallback: true,
+        hasMultipleCollections
+      },
       contentInfo
     }
   }
@@ -36,6 +41,12 @@ describe('ZimInfoDialog', () => {
       props: { modelValue: true },
       attachTo: document.body
     })
+  }
+
+  function rowLabels() {
+    return Array.from(document.body.querySelectorAll('.zim-info-dialog__row dt')).map((dt) =>
+      dt.textContent?.trim()
+    )
   }
 
   it('shows "All" for every dimension that was not filtered', () => {
@@ -54,6 +65,42 @@ describe('ZimInfoDialog', () => {
     const allCount = Array.from(rows).filter((row) => row.textContent?.trim() === 'All').length
     expect(allCount).toBe(4)
     expect(document.body.textContent).toContain('Project Gutenberg')
+  })
+
+  it('omits the collections row when there are no collections to choose from', () => {
+    setContentInfo(
+      {
+        source: 'Wikisource',
+        collections: null,
+        books: null,
+        languages: null,
+        formats: null,
+        dateScraped: '2026-09-23'
+      },
+      false
+    )
+
+    mountOpen()
+
+    expect(rowLabels()).toEqual(['Source', 'Books', 'Languages', 'Formats', 'Date scraped'])
+  })
+
+  it('keeps the collections row for an explicit filter on a single collection', () => {
+    setContentInfo(
+      {
+        source: 'Project Gutenberg',
+        collections: ['PR'],
+        books: null,
+        languages: null,
+        formats: null,
+        dateScraped: '2026-09-23'
+      },
+      false
+    )
+
+    mountOpen()
+
+    expect(rowLabels()).toContain('Collection')
   })
 
   it('renders a single filtered value as plain text', () => {
@@ -132,9 +179,13 @@ describe('ZimInfoDialog', () => {
 
     mountOpen()
 
-    const labels = Array.from(document.body.querySelectorAll('.zim-info-dialog__row dt')).map(
-      (dt) => dt.textContent?.trim()
-    )
-    expect(labels).toEqual(['Source', 'Collection', 'Books', 'Languages', 'Format', 'Date scraped'])
+    expect(rowLabels()).toEqual([
+      'Source',
+      'Collection',
+      'Books',
+      'Languages',
+      'Format',
+      'Date scraped'
+    ])
   })
 })

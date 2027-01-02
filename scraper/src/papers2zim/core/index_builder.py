@@ -80,6 +80,15 @@ def book_search_entry(work: Work) -> IndexEntry:
     )
 
 
+def has_multiple_collections(by_collection: dict[str, list[Work]]) -> bool:
+    """Whether the collections listing is worth advertising.
+
+    A source without collections leaves the listing empty, and a single
+    collection is the same as browsing all books.
+    """
+    return len(by_collection) > 1
+
+
 class IndexBuilder:
     def __init__(self, store: WorkStore):
         self._store = store
@@ -193,12 +202,13 @@ class IndexBuilder:
             fname="authors_list",
             route="authors",
         )
-        yield IndexEntry(
-            title=f"Collections - {display_name}",
-            content=(
-                f"Browse books by collection. {len(by_collection)} collections "
-                "available."
-            ),
-            fname="collections_list",
-            route="collections",
-        )
+        if has_multiple_collections(by_collection):
+            yield IndexEntry(
+                title=f"Collections - {display_name}",
+                content=(
+                    f"Browse books by collection. {len(by_collection)} collections "
+                    "available."
+                ),
+                fname="collections_list",
+                route="collections",
+            )

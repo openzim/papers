@@ -2,5 +2,7 @@
     <a href="../index.html">Home</a>
     <a href="books.html">Books</a>
     <a href="authors.html">Authors</a>
+    {% if show_collections %}
     <a href="collections.html">{{ collection_label | default('Collections') }}</a>
+    {% endif %}
 </div>

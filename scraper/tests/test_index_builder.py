@@ -1,5 +1,7 @@
 """Tests for core.index_builder."""
 
+import pytest
+
 from papers2zim.core.index_builder import IndexBuilder, book_search_entry
 from papers2zim.core.models import CollectionRef, Creator, Work
 from papers2zim.core.work_store import WorkStore
@@ -158,5 +160,25 @@ def test_empty_store_builds_empty_indexes():
     assert [entry.fname for entry in indexes.search_entries] == [
         "books_list",
         "authors_list",
-        "collections_list",
     ]
+
+
+@pytest.mark.parametrize(
+    "collection_ids, advertised",
+    [([], False), (["PR"], False), (["PR", "PZ"], True)],
+)
+def test_collections_listing_is_indexed_only_with_several_collections(
+    collection_ids: list[str], *, advertised: bool
+):
+    store = _store_with(
+        _work(
+            "1",
+            "Book",
+            collections=[CollectionRef(id=i, name=i) for i in collection_ids],
+        )
+    )
+    indexes = IndexBuilder(store).build(display_name="Test Source")
+
+    assert (
+        "collections_list" in {entry.fname for entry in indexes.search_entries}
+    ) is advertised
