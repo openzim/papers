@@ -19,6 +19,7 @@ from papers2zim.core.opds import (
     Page,
     element_text,
     expand_navigation_pages,
+    filter_books_by_language,
     navigation_entries,
     normalize_author,
     parse_book_entry,
@@ -106,6 +107,12 @@ class BibliothequeNumeriqueRomandeCatalog(OpdsCatalog, CatalogPort):
         }
         if filters.options.get("book_ids"):
             books = [book for book in books if book.id in requested_ids]
+        else:
+            books = filter_books_by_language(
+                books,
+                filters.languages,
+                default_languages=(BNR_LANGUAGE,),
+            )
 
         if not books:
             critical_error(f"No {self.source_label} books were discovered")

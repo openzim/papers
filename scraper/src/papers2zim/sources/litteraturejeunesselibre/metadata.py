@@ -6,11 +6,10 @@ maps a `WorkRef` into a `Work` - there is no per-book fetch.
 """
 
 from papers2zim.core.opds_source import OpdsMetadata
-from papers2zim.sources.litteraturejeunesselibre.catalog import LJL_SOURCE
-
-# LJL publishes French-language children's books; fall back to French when an
-# entry does not advertise a language.
-DEFAULT_LANGUAGE = "fr"
+from papers2zim.sources.litteraturejeunesselibre.catalog import (
+    DEFAULT_LANGUAGE,
+    LJL_SOURCE,
+)
 
 
 class LitteratureJeunesseLibreMetadata(OpdsMetadata):

@@ -28,6 +28,8 @@ ANIMAUX_DESCRIPTION = "Un album pour découvrir les animaux de la ferme."
 
 CONTE_ID = "urn:uuid:bc04d2e4-10c3-4789-a2c1-749c63d2f125"
 CONTE_UUID = "bc04d2e4-10c3-4789-a2c1-749c63d2f125"
+SANS_LANGUE_ID = "urn:uuid:11111111-1111-1111-1111-111111111111"
+SANS_LANGUE_UUID = "11111111-1111-1111-1111-111111111111"
 CONTE_DESCRIPTION = "Un conte traditionnel illustré pour les jeunes lecteurs."
 
 RAW_HTML_DESCRIPTION = (
@@ -361,6 +363,57 @@ def test_discover_selects_books_by_uuid():
     for requested in (ANIMAUX_UUID, ANIMAUX_UUID.upper()):
         refs = list(catalog.discover(CatalogFilters(options={"book_ids": [requested]})))
         assert [ref.id for ref in refs] == [ANIMAUX_UUID]
+
+
+def test_discover_filters_by_requested_languages():
+    catalog, _ = _catalog(
+        {
+            f"{BASE_URL}/books": _feed(
+                _nav_entry("books:a", "A", f"{BASE_URL}/books?start=A")
+            ),
+            f"{BASE_URL}/books?start=A": _feed(
+                _book(ANIMAUX_ID, "Animaux", language="fra"),
+                _book(CONTE_ID, "Contes", language="eng"),
+                _book(SANS_LANGUE_ID, "Sans langue", language=""),
+            ),
+        }
+    )
+
+    refs = list(catalog.discover(CatalogFilters(languages=["fr"])))
+    assert [ref.id for ref in refs] == [ANIMAUX_UUID, SANS_LANGUE_UUID]
+
+    refs = list(catalog.discover(CatalogFilters(languages=["en"])))
+    assert [ref.id for ref in refs] == [CONTE_UUID]
+
+    refs = list(catalog.discover(CatalogFilters(languages=["mul"])))
+    assert [ref.id for ref in refs] == [
+        ANIMAUX_UUID,
+        CONTE_UUID,
+        SANS_LANGUE_UUID,
+    ]
+
+    with pytest.raises(CriticalError, match="No Littérature jeunesse libre"):
+        list(catalog.discover(CatalogFilters(languages=["de"])))
+
+
+def test_discover_explicit_book_ids_bypass_language_filter():
+    catalog, _ = _catalog(
+        {
+            f"{BASE_URL}/books": _feed(
+                _nav_entry("books:a", "A", f"{BASE_URL}/books?start=A")
+            ),
+            f"{BASE_URL}/books?start=A": _feed(
+                _book(ANIMAUX_ID, "Animaux"),
+            ),
+        }
+    )
+
+    refs = list(
+        catalog.discover(
+            CatalogFilters(languages=["en"], options={"book_ids": [ANIMAUX_UUID]})
+        )
+    )
+    assert [ref.id for ref in refs] == [ANIMAUX_UUID]
 
 
 def test_discover_follows_book_feed_pagination():

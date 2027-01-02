@@ -23,6 +23,7 @@ from papers2zim.core.opds import (
     element_text,
     element_texts,
     expand_navigation_pages,
+    filter_books_by_language,
     navigation_entries,
     normalize_author,
     parse_book_entry,
@@ -37,6 +38,9 @@ from papers2zim.sources.litteraturejeunesselibre.categories import (
 
 BASE_URL = "https://litterature-jeunesse-libre.fr/bbs/opds"
 LJL_SOURCE = "litteraturejeunesselibre"
+# LJL publishes French-language children's books; fall back to French when an
+# entry does not advertise a language.
+DEFAULT_LANGUAGE = "fr"
 SUPPORTED_FORMATS = frozenset({"epub", "pdf"})
 EPUB_MEDIA_TYPE = "application/epub+zip"
 PDF_MEDIA_TYPE = "application/pdf"
@@ -129,6 +133,12 @@ class LitteratureJeunesseLibreCatalog(OpdsCatalog, CatalogPort):
         }
         if filters.options.get("book_ids"):
             books = [book for book in books if book.id in requested_ids]
+        else:
+            books = filter_books_by_language(
+                books,
+                filters.languages,
+                default_languages=(DEFAULT_LANGUAGE,),
+            )
 
         if not books:
             critical_error(f"No {self.source_label} books were discovered")

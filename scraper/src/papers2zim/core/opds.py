@@ -18,6 +18,7 @@ from xml.etree import ElementTree as ET
 
 from papers2zim.constants import logger
 from papers2zim.core.categories import CategoryResolver
+from papers2zim.core.language import normalize_language
 from papers2zim.core.models import Format
 from papers2zim.core.ports import WorkRef
 
@@ -315,6 +316,33 @@ class OpdsBook:
         extra.pop("id")
         extra["formats"] = list(self.formats)
         return WorkRef(id=self.id, source=source, extra=extra)
+
+
+def filter_books_by_language(
+    books: Iterable[OpdsBook],
+    requested_languages: Sequence[str] | None,
+    *,
+    default_languages: Sequence[str] = (),
+) -> list[OpdsBook]:
+    """Keep books matching at least one requested language.
+
+    Codes are normalized to ISO 639-1 before comparison, so ``fra`` matches a
+    book tagged ``fr``. No requested language, or ``mul``, keeps every book.
+    A book that advertises no language is treated as being in
+    ``default_languages``.
+    """
+    if not requested_languages:
+        return list(books)
+    wanted = {
+        code for value in requested_languages if (code := normalize_language(value))
+    }
+    if not wanted or "mul" in wanted:
+        return list(books)
+    return [
+        book
+        for book in books
+        if wanted.intersection(book.languages or default_languages)
+    ]
 
 
 def formats_from_extra(extra: Mapping[str, Any]) -> list[Format]:
