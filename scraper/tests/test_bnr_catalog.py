@@ -338,6 +338,46 @@ def test_discover_selects_books_by_uuid():
         assert [ref.id for ref in refs] == [CONTES_UUID]
 
 
+def test_discover_filters_by_requested_languages():
+    catalog, _ = _catalog(
+        {
+            "https://ebooks-bnr.com/opds/books.php": _feed(
+                _nav_entry("title:c", "C", "books.php?prefix=C")
+            ),
+            "https://ebooks-bnr.com/opds/books.php?prefix=C": _feed(
+                _book(CONTES_ID, "CONTES")
+            ),
+        }
+    )
+
+    for requested in (["fr"], ["fra"], ["FR"], ["mul"]):
+        refs = list(catalog.discover(CatalogFilters(languages=requested)))
+        assert [ref.id for ref in refs] == [CONTES_UUID]
+
+    with pytest.raises(CriticalError, match="No Bibliothèque numérique romande"):
+        list(catalog.discover(CatalogFilters(languages=["en"])))
+
+
+def test_discover_explicit_book_ids_bypass_language_filter():
+    catalog, _ = _catalog(
+        {
+            "https://ebooks-bnr.com/opds/books.php": _feed(
+                _nav_entry("title:c", "C", "books.php?prefix=C")
+            ),
+            "https://ebooks-bnr.com/opds/books.php?prefix=C": _feed(
+                _book(CONTES_ID, "CONTES")
+            ),
+        }
+    )
+
+    refs = list(
+        catalog.discover(
+            CatalogFilters(languages=["en"], options={"book_ids": [CONTES_UUID]})
+        )
+    )
+    assert [ref.id for ref in refs] == [CONTES_UUID]
+
+
 def test_discover_follows_book_feed_pagination():
     second_page = "https://ebooks-bnr.com/opds/books.php?prefix=C&page=2"
     catalog, engine = _catalog(
